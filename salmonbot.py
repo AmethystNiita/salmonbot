@@ -1,6 +1,8 @@
 import json
 import os
 import random
+import sys
+import subprocess
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -74,14 +76,24 @@ async def on_ready():
         print(f"failed to sync commands: {e}")
 
 
-@bot.tree.command(
+# --- Admin Command Group ---
+class AdminGroup(app_commands.Group):
+    pass
+
+
+admin_group = AdminGroup(
+    name="admin", description="admin control commands for salmonbot"
+)
+
+
+@admin_group.command(
     name="channel", description="set the channel where salmonbot is allowed!"
 )
 @app_commands.describe(
     channel="select the text channel for salmonbot to use :3"
 )
 @app_commands.checks.has_permissions(manage_channels=True)
-async def channel(
+async def admin_channel(
     interaction: discord.Interaction, channel: discord.TextChannel
 ):
     guild_settings[interaction.guild_id] = channel.id
@@ -93,17 +105,49 @@ async def channel(
     )
 
 
-@channel.error
-async def channel_error(
+@admin_group.command(
+    name="update", description="pulls latest changes from git and restarts!"
+)
+@app_commands.checks.has_permissions(administrator=True)
+async def admin_update(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    try:
+        # Run git pull to fetch recent changes
+        result = subprocess.run(
+            ["git", "pull"], capture_output=True, text=True
+        )
+
+        output = result.stdout.strip() or result.stderr.strip()
+
+        await interaction.followup.send(
+            f"```\n{output}\n```\nrestarting salmonbot now... :o",
+            ephemeral=True,
+        )
+
+        # Restarts the python process cleanly
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+    except Exception as e:
+        await interaction.followup.send(
+            f"failed to update or restart: `{e}` :o", ephemeral=True
+        )
+
+
+@admin_group.error
+async def admin_error(
     interaction: discord.Interaction, error: app_commands.AppCommandError
 ):
     if isinstance(error, app_commands.MissingPermissions):
         await interaction.response.send_message(
-            "you need 'manage channels' permission to use this command :o",
+            "you don't have permission to use admin commands :o",
             ephemeral=True,
         )
 
 
+# Add the admin command group to bot tree
+bot.tree.add_command(admin_group)
+
+
+# --- Public Commands ---
 @bot.tree.command(name="test", description="sends a test message")
 async def test(interaction: discord.Interaction):
     if not await check_channel_permission(interaction):
@@ -162,7 +206,8 @@ async def commands_list(interaction: discord.Interaction):
             "- /info - *opens the about page*\n"
             "- /commands - *opens this command list*\n"
             "**admin:**\n"
-            "- /channel - *set allowed channel for commands*\n"
+            "- /admin channel - *set allowed channel for commands*\n"
+            "- /admin update - *pulls latest changes and restarts*\n"
             "**silly:**\n"
             "- /bird - *random bird emoji*\n"
             "- /blush - *cute blushies*\n"
@@ -185,7 +230,28 @@ async def commands_list(interaction: discord.Interaction):
 async def bird(interaction: discord.Interaction):
     if not await check_channel_permission(interaction):
         return
-    birds = [":bird:", ":black_bird:", ":baby_chick:", ":chicken:", ":dodo:", ":dove:", ":duck:", ":eagle:", ":flamingo:", ":goose:", ":hatched_chick:", ":hatching_chick:", ":owl:", ":parrot:", ":peacock:", ":penguin:", ":phoenix:", ":rooster:", ":swan:", ":turkey:"]
+    birds = [
+        ":bird:",
+        ":black_bird:",
+        ":baby_chick:",
+        ":chicken:",
+        ":dodo:",
+        ":dove:",
+        ":duck:",
+        ":eagle:",
+        ":flamingo:",
+        ":goose:",
+        ":hatched_chick:",
+        ":hatching_chick:",
+        ":owl:",
+        ":parrot:",
+        ":peacock:",
+        ":penguin:",
+        ":phoenix:",
+        ":rooster:",
+        ":swan:",
+        ":turkey:",
+    ]
     await interaction.response.send_message(random.choice(birds))
 
 
@@ -268,6 +334,5 @@ async def say(interaction: discord.Interaction, message: str):
     await interaction.response.send_message(message)
 
 
-# Read bot token securely from Environment Variables
 token = os.getenv("DISCORD_TOKEN")
 bot.run(token)
