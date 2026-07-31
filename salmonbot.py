@@ -81,7 +81,7 @@ async def on_ready():
     channel="select the text channel for salmonbot to use :3"
 )
 @app_commands.checks.has_permissions(manage_channels=True)
-async def setchannel(
+async def channel(
     interaction: discord.Interaction, channel: discord.TextChannel
 ):
     guild_settings[interaction.guild_id] = channel.id
@@ -93,8 +93,8 @@ async def setchannel(
     )
 
 
-@setchannel.error
-async def setchannel_error(
+@channel.error
+async def channel_error(
     interaction: discord.Interaction, error: app_commands.AppCommandError
 ):
     if isinstance(error, app_commands.MissingPermissions):
@@ -161,10 +161,12 @@ async def commands_list(interaction: discord.Interaction):
             "- /ping - *shows the latency*\n"
             "- /info - *opens the about page*\n"
             "- /commands - *opens this command list*\n"
+            "**admin:**\n"
             "- /channel - *set allowed channel for commands*\n"
             "**silly:**\n"
             "- /bird - *random bird emoji*\n"
             "- /blush - *cute blushies*\n"
+            "- /say - *repeats your message*\n"
             "**cute:**\n"
             "- /pat - *pat people you care*\n"
             "- /hug - *hug people you like*\n"
@@ -183,7 +185,7 @@ async def commands_list(interaction: discord.Interaction):
 async def bird(interaction: discord.Interaction):
     if not await check_channel_permission(interaction):
         return
-    birds = [":bird:", ":black_bird:"]
+    birds = [":bird:", ":black_bird:", ":baby_chick:", ":chicken:", ":dodo:", ":dove:", ":duck:", ":eagle:", ":flamingo:", ":goose:", ":hatched_chick:", ":hatching_chick:", ":owl:", ":parrot:", ":peacock:", ":penguin:", ":phoenix:", ":rooster:", ":swan:", ":turkey:"]
     await interaction.response.send_message(random.choice(birds))
 
 
@@ -191,7 +193,7 @@ async def bird(interaction: discord.Interaction):
 async def blush(interaction: discord.Interaction):
     if not await check_channel_permission(interaction):
         return
-    blushes = ["^-^", "^_^", "^o^", "^w^", ">-<", ">_<", ">o<", ">w<"]
+    blushes = ["^-^", "^o^", "^w^", ">-<", ">_<", ">o<", ">w<"]
     await interaction.response.send_message(random.choice(blushes))
 
 
