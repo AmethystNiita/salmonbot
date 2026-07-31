@@ -1,7 +1,6 @@
 import json
 import os
 import random
-import subprocess
 import sys
 import discord
 from discord import app_commands
@@ -33,6 +32,13 @@ guild_settings = load_settings()
 
 intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
+
+bot.tree.allowed_installs = discord.app_commands.AppInstallationType(
+    guild=True, user=True
+)
+bot.tree.allowed_contexts = discord.app_commands.AppCommandContext(
+    guild=True, dm_channel=True, private_channel=True
+)
 
 motivational_endings = [
     "you deserve it :>",
@@ -76,7 +82,6 @@ async def on_ready():
         print(f"failed to sync commands: {e}")
 
 
-# --- Admin Command Group ---
 class AdminGroup(app_commands.Group):
     pass
 
@@ -86,12 +91,8 @@ admin_group = AdminGroup(
 )
 
 
-# UPDATE THIS LINK with your actual GitHub repository URL!
-GITHUB_REPO_URL = "https://github.com/your-username/salmonbot.git"
-
-
 @admin_group.command(
-    name="channel", description="set the channel where salmonbot is allowed!"
+    name="channel", description="set the channel where salmonbot is allowed"
 )
 @app_commands.describe(
     channel="select the text channel for salmonbot to use :3"
@@ -110,47 +111,14 @@ async def admin_channel(
 
 
 @admin_group.command(
-    name="update", description="pulls latest changes from git and restarts!"
+    name="restart", description="restarts salmonbot"
 )
 @app_commands.checks.has_permissions(administrator=True)
-async def admin_update(interaction: discord.Interaction):
-    await interaction.response.defer(ephemeral=True)
-    try:
-        # If .git folder doesn't exist yet, connect it directly to your repo
-        if not os.path.exists(".git"):
-            subprocess.run(["git", "init"], check=True)
-            subprocess.run(
-                ["git", "remote", "add", "origin", GITHUB_REPO_URL], check=True
-            )
-            subprocess.run(["git", "fetch", "origin"], check=True)
-            subprocess.run(
-                ["git", "reset", "--hard", "origin/main"], check=True
-            )
-            subprocess.run(
-                ["git", "branch", "--set-upstream-to=origin/main", "main"],
-                check=True,
-            )
-            output = f"synced directly with repository! :o"
-        else:
-            # Force pull strictly from origin main
-            result = subprocess.run(
-                ["git", "pull", "origin", "main"],
-                capture_output=True,
-                text=True,
-            )
-            output = result.stdout.strip() or result.stderr.strip()
-
-        await interaction.followup.send(
-            f"```\n{output}\n```\nrestarting salmonbot now... :o",
-            ephemeral=True,
-        )
-
-        # Restarts the python process cleanly
-        os.execv(sys.executable, [sys.executable] + sys.argv)
-    except Exception as e:
-        await interaction.followup.send(
-            f"failed to update or restart: `{e}` :o", ephemeral=True
-        )
+async def admin_restart(interaction: discord.Interaction):
+    await interaction.response.send_message(
+        "restarting salmonbot now...", ephemeral=True
+    )
+    os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
 @admin_group.error
@@ -164,17 +132,15 @@ async def admin_error(
         )
 
 
-# Add the admin command group to bot tree
 bot.tree.add_command(admin_group)
 
 
-# --- Public Commands ---
 @bot.tree.command(name="test", description="sends a test message")
 async def test(interaction: discord.Interaction):
     if not await check_channel_permission(interaction):
         return
     await interaction.response.send_message(
-        "testing, hello..? can you hear me..? :o"
+        "testing, hello-? can you hear me-? :o"
     )
 
 
@@ -228,7 +194,7 @@ async def commands_list(interaction: discord.Interaction):
             "- /commands - *opens this command list*\n"
             "**admin:**\n"
             "- /admin channel - *set allowed channel for commands*\n"
-            "- /admin update - *pulls latest changes and restarts*\n"
+            "- /admin restart - *restarts salmonbot*\n"
             "**silly:**\n"
             "- /bird - *random bird emoji*\n"
             "- /blush - *cute blushies*\n"
@@ -286,20 +252,33 @@ async def blush(interaction: discord.Interaction):
 
 @bot.tree.command(name="pat", description="pat people you care")
 @app_commands.describe(member="the person you want to pat :3")
-async def pat(interaction: discord.Interaction, member: discord.Member):
+async def pat(interaction: discord.Interaction, member: discord.User):
     if not await check_channel_permission(interaction):
         return
-    pats = [
-        "{author} gives {member} gentle headpats... {motiv}",
-        "{author} pats {member}'s head softly... {motiv}",
-        "{author} gives {member} comforting headpats... {motiv}",
-        "{author} gently pats {member}'s head... {motiv}",
-    ]
-    msg = random.choice(pats).format(
-        author=interaction.user.mention,
-        member=member.mention,
-        motiv=random.choice(motivational_endings),
-    )
+    if member.id == interaction.user.id:
+        self_pats = [
+            "{author} gives themself gentle headpats... {motiv}",
+            "{author} pats their own head softly... {motiv}",
+            "{author} gives themself comforting headpats... {motiv}",
+            "{author} gently pats their own head... {motiv}",
+        ]
+        msg = random.choice(self_pats).format(
+            author=interaction.user.mention,
+            motiv=random.choice(motivational_endings),
+        )
+    else:
+        pats = [
+            "{author} gives {member} gentle headpats... {motiv}",
+            "{author} pats {member}'s head softly... {motiv}",
+            "{author} gives {member} comforting headpats... {motiv}",
+            "{author} gently pats {member}'s head... {motiv}",
+        ]
+        msg = random.choice(pats).format(
+            author=interaction.user.mention,
+            member=member.mention,
+            motiv=random.choice(motivational_endings),
+        )
+
     await interaction.response.send_message(
         msg, allowed_mentions=discord.AllowedMentions.none()
     )
@@ -307,20 +286,33 @@ async def pat(interaction: discord.Interaction, member: discord.Member):
 
 @bot.tree.command(name="hug", description="hug people you like")
 @app_commands.describe(member="the person you want to hug :3")
-async def hug(interaction: discord.Interaction, member: discord.Member):
+async def hug(interaction: discord.Interaction, member: discord.User):
     if not await check_channel_permission(interaction):
         return
-    hugs = [
-        "{author} wraps {member} in a warm hug... {motiv}",
-        "{author} hugs {member} tightly and happily... {motiv}",
-        "{author} gives {member} a soft, cozy hug... {motiv}",
-        "{author} snuggles {member} gently... {motiv}",
-    ]
-    msg = random.choice(hugs).format(
-        author=interaction.user.mention,
-        member=member.mention,
-        motiv=random.choice(motivational_endings),
-    )
+    if member.id == interaction.user.id:
+        self_hugs = [
+            "{author} wraps themself in a warm hug... {motiv}",
+            "{author} gives themself a soft, cozy hug... {motiv}",
+            "{author} snuggles themself gently... {motiv}",
+            "{author} holds themself in a gentle embrace... {motiv}",
+        ]
+        msg = random.choice(self_hugs).format(
+            author=interaction.user.mention,
+            motiv=random.choice(motivational_endings),
+        )
+    else:
+        hugs = [
+            "{author} wraps {member} in a warm hug... {motiv}",
+            "{author} hugs {member} tightly and happily... {motiv}",
+            "{author} gives {member} a soft, cozy hug... {motiv}",
+            "{author} snuggles {member} gently... {motiv}",
+        ]
+        msg = random.choice(hugs).format(
+            author=interaction.user.mention,
+            member=member.mention,
+            motiv=random.choice(motivational_endings),
+        )
+
     await interaction.response.send_message(
         msg, allowed_mentions=discord.AllowedMentions.none()
     )
@@ -328,9 +320,16 @@ async def hug(interaction: discord.Interaction, member: discord.Member):
 
 @bot.tree.command(name="kiss", description="kiss people you love")
 @app_commands.describe(member="the person you want to kiss :3")
-async def kiss(interaction: discord.Interaction, member: discord.Member):
+async def kiss(interaction: discord.Interaction, member: discord.User):
     if not await check_channel_permission(interaction):
         return
+    if member.id == interaction.user.id:
+        await interaction.response.send_message(
+            "you can't kiss yourself hehe-! save those sweet kisses for someone special :3",
+            ephemeral=True,
+        )
+        return
+
     kisses = [
         "{author} gives {member} a sweet kiss... {motiv}",
         "{author} plants {member} a gentle kiss on your cheek... {motiv}",
