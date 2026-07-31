@@ -1,8 +1,8 @@
 import json
 import os
 import random
-import sys
 import subprocess
+import sys
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -86,6 +86,10 @@ admin_group = AdminGroup(
 )
 
 
+# UPDATE THIS LINK with your actual GitHub repository URL!
+GITHUB_REPO_URL = "https://github.com/your-username/salmonbot.git"
+
+
 @admin_group.command(
     name="channel", description="set the channel where salmonbot is allowed!"
 )
@@ -112,12 +116,29 @@ async def admin_channel(
 async def admin_update(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
     try:
-        # Run git pull to fetch recent changes
-        result = subprocess.run(
-            ["git", "pull"], capture_output=True, text=True
-        )
-
-        output = result.stdout.strip() or result.stderr.strip()
+        # If .git folder doesn't exist yet, connect it directly to your repo
+        if not os.path.exists(".git"):
+            subprocess.run(["git", "init"], check=True)
+            subprocess.run(
+                ["git", "remote", "add", "origin", GITHUB_REPO_URL], check=True
+            )
+            subprocess.run(["git", "fetch", "origin"], check=True)
+            subprocess.run(
+                ["git", "reset", "--hard", "origin/main"], check=True
+            )
+            subprocess.run(
+                ["git", "branch", "--set-upstream-to=origin/main", "main"],
+                check=True,
+            )
+            output = f"synced directly with repository! :o"
+        else:
+            # Force pull strictly from origin main
+            result = subprocess.run(
+                ["git", "pull", "origin", "main"],
+                capture_output=True,
+                text=True,
+            )
+            output = result.stdout.strip() or result.stderr.strip()
 
         await interaction.followup.send(
             f"```\n{output}\n```\nrestarting salmonbot now... :o",
